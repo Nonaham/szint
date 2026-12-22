@@ -1,0 +1,654 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f0f0d">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Szint">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" type="image/png" href="icon-192.png">
+<title>Szint – edzés tracker</title>
+<link rel="stylesheet" href="fonts/fonts.css">
+<style>
+:root{
+  --bg:#0f0f0d; --panel:#171714; --panel2:#1e1e1a; --line:#2a2a25;
+  --text:#f1ede4; --mute:#8d8a80; --dim:#5f5d55;
+  --up:#ff4fa3; --down:#ff9a3d; --same:#9bb0ff; --gold:#ffd166;
+  --r:18px;
+  --display:'Bricolage Grotesque','Segoe UI',system-ui,sans-serif;
+  --body:'Geist','Segoe UI',system-ui,sans-serif;
+  --mono:'Geist Mono',ui-monospace,Consolas,monospace;
+}
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
+html{background:var(--bg);overflow-y:scroll}
+body{font-family:var(--body);color:var(--text);background:var(--bg);min-height:100vh;
+  padding:max(20px,env(safe-area-inset-top)) 18px calc(110px + env(safe-area-inset-bottom));line-height:1.45}
+body::before{content:"";position:fixed;inset:0;pointer-events:none;opacity:.5;
+  background:radial-gradient(900px 400px at 85% -10%,rgba(255,79,163,.07),transparent 60%)}
+.wrap{max-width:560px;margin:0 auto;position:relative}
+button{font-family:inherit}
+[hidden]{display:none!important}
+
+header{display:flex;align-items:flex-end;justify-content:space-between;padding:14px 2px 22px}
+.brand{font-family:var(--display);font-weight:800;font-size:34px;letter-spacing:-.04em;line-height:1}
+.brand i{font-style:normal;color:var(--up)}
+.brand{display:flex;align-items:center;gap:10px}
+.brand .mark{width:38px;height:38px;flex:none}
+.meta{display:flex;gap:18px;font-family:var(--mono);font-size:11px;color:var(--mute);text-transform:uppercase;letter-spacing:.06em}
+.meta b{display:block;font-family:var(--display);font-size:22px;color:var(--text);letter-spacing:-.02em;font-weight:700;text-transform:none}
+
+/* alsó navigáció */
+.tabs{position:fixed;left:0;right:0;bottom:0;z-index:20;display:flex;justify-content:center;
+  padding:10px 18px calc(10px + env(safe-area-inset-bottom));background:linear-gradient(to top,var(--bg) 60%,transparent)}
+.tabs div{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;width:100%;max-width:420px;background:var(--panel);
+  border:1px solid var(--line);border-radius:18px;padding:5px;box-shadow:0 10px 30px rgba(0,0,0,.5)}
+.tabs button{background:none;border:0;color:var(--mute);font:600 13px var(--body);padding:12px 4px;border-radius:13px;cursor:pointer;transition:.15s}
+.tabs button.on{background:var(--up);color:#1c0612}
+
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:20px}
+h2{font-family:var(--display);font-size:13px;font-weight:700;color:var(--mute);letter-spacing:.1em;text-transform:uppercase;margin-bottom:14px}
+.sect{margin-top:30px}
+
+/* edzésnap sáv */
+.banner{display:flex;align-items:center;gap:14px;margin-bottom:14px;padding:18px 20px}
+.banner .k{font-family:var(--mono);font-size:10px;color:var(--up);letter-spacing:.1em;text-transform:uppercase}
+.banner .t{font-family:var(--display);font-weight:800;font-size:28px;letter-spacing:-.04em;line-height:1.1;margin:3px 0 2px}
+.banner .s{font-size:13px;color:var(--mute)}
+.banner .s.warn{color:var(--gold)}
+.banner .main{flex:1;min-width:0}
+.ghost{background:none;border:1px solid var(--line);color:var(--text);border-radius:12px;padding:11px 14px;font:600 13px var(--body);cursor:pointer;white-space:nowrap;transition:.15s}
+.ghost:hover{border-color:var(--up);color:var(--up)}
+.ghost.solid{background:var(--up);border-color:var(--up);color:#1c0612}
+.ghost.solid:hover{color:#1c0612;filter:brightness(1.06)}
+
+label{display:block;font-size:12px;color:var(--mute);margin-bottom:6px;font-weight:500}
+input[type=text],input[type=number]{width:100%;background:var(--bg);border:1px solid var(--line);color:var(--text);
+  border-radius:12px;padding:14px;font:500 16px var(--body);outline:none;transition:border-color .15s}
+input:focus{border-color:var(--up)}
+input::placeholder{color:var(--dim)}
+input[type=number]::-webkit-inner-spin-button{display:none}
+input[type=number]{-moz-appearance:textfield}
+.field{margin-bottom:16px}
+
+.seg{display:grid;grid-template-columns:repeat(3,1fr);background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:3px;gap:3px}
+.seg button{background:none;border:0;color:var(--mute);font:500 13px var(--body);padding:10px 4px;border-radius:9px;cursor:pointer;transition:.15s}
+.seg button.on{background:var(--panel2);color:var(--text);box-shadow:0 0 0 1px var(--line) inset}
+
+.sets-head,.set{display:grid;grid-template-columns:26px 1fr 78px 30px;gap:8px;align-items:center}
+.sets-head{font-family:var(--mono);font-size:10px;color:var(--dim);text-transform:uppercase;letter-spacing:.08em;margin-bottom:6px;padding:0 2px}
+.sets-head span:nth-child(2),.sets-head span:nth-child(3){text-align:center}
+.set{margin-bottom:8px}
+.set .n{font-family:var(--mono);font-size:12px;color:var(--dim);text-align:center}
+.stepper{display:flex;align-items:stretch;background:var(--bg);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.stepper:focus-within{border-color:var(--up)}
+.stepper input{border:0;border-radius:0;text-align:center;font:600 20px var(--display);padding:11px 2px;min-width:0}
+.stepper button{width:40px;background:none;border:0;color:var(--mute);font:500 20px var(--body);cursor:pointer}
+.stepper button:active{background:var(--panel2);color:var(--text)}
+.set .reps{text-align:center;font:600 20px var(--display);padding:11px 4px;border-radius:12px}
+.set .rm{background:none;border:0;color:var(--dim);font-size:20px;cursor:pointer;height:36px}
+.set .rm:hover{color:var(--down)}
+.addset{width:100%;background:none;border:1px dashed var(--line);color:var(--mute);border-radius:12px;padding:11px;font:500 13px var(--body);cursor:pointer;margin:2px 0 18px;transition:.15s}
+.addset:hover{border-color:var(--up);color:var(--up)}
+.save{width:100%;background:var(--up);color:#1c0612;border:0;border-radius:14px;padding:16px;
+  font:700 16px var(--display);letter-spacing:-.01em;cursor:pointer;transition:transform .1s,filter .15s}
+.save:hover{filter:brightness(1.06)}.save:active{transform:scale(.985)}
+
+#result{scroll-margin-bottom:120px}
+.day,.ex{scroll-margin-bottom:110px}
+.result{margin-top:14px;border-radius:var(--r);padding:22px;border:1px solid;position:relative;overflow:hidden;
+  animation:pop .45s cubic-bezier(.2,1.2,.3,1)}
+.result.up{background:linear-gradient(160deg,rgba(255,79,163,.14),rgba(255,79,163,.03));border-color:rgba(255,79,163,.4)}
+.result.down{background:linear-gradient(160deg,rgba(255,154,61,.14),rgba(255,154,61,.03));border-color:rgba(255,154,61,.4)}
+.result.same{background:linear-gradient(160deg,rgba(155,176,255,.14),rgba(155,176,255,.03));border-color:rgba(155,176,255,.4)}
+.result.first{background:var(--panel2);border-color:var(--line)}
+.result .tag{font-family:var(--mono);font-size:11px;letter-spacing:.08em;text-transform:uppercase;display:flex;gap:10px;align-items:center}
+.up .tag,.up .delta{color:var(--up)}.down .tag,.down .delta{color:var(--down)}.same .tag,.same .delta{color:var(--same)}
+.pr{background:var(--gold);color:#241a00;border-radius:6px;padding:2px 7px;font-weight:600;letter-spacing:.06em}
+.result .delta{font-family:var(--display);font-weight:800;font-size:56px;letter-spacing:-.05em;line-height:1;margin:8px 0 10px}
+.result .delta small{font-size:20px;font-weight:600;letter-spacing:-.01em;margin-left:4px;opacity:.8}
+.result p{font-size:16px;font-weight:500;max-width:30ch}
+.result .vs{font-family:var(--mono);font-size:12px;color:var(--mute);margin-top:12px;line-height:1.7}
+@keyframes pop{from{opacity:0;transform:translateY(10px) scale(.97)}to{opacity:1;transform:none}}
+
+/* chip + sorok */
+.chip{display:inline-flex;align-items:center;gap:4px;font:500 11px var(--mono);padding:3px 8px;border-radius:99px;border:1px solid;white-space:nowrap}
+.chip.up{color:var(--up);border-color:rgba(255,79,163,.35);background:rgba(255,79,163,.08)}
+.chip.down{color:var(--down);border-color:rgba(255,154,61,.35);background:rgba(255,154,61,.08)}
+.chip.same{color:var(--same);border-color:rgba(155,176,255,.35);background:rgba(155,176,255,.08)}
+.chip.new{color:var(--mute);border-color:var(--line)}
+.srow{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 0;border-top:1px dashed var(--line)}
+.srow:first-child{border-top:0}
+.srow .nm{font-family:var(--display);font-weight:700;font-size:16px;letter-spacing:-.01em}
+.srow .sm{font-family:var(--mono);font-size:11px;color:var(--mute);margin-top:2px}
+.srow .r{display:flex;align-items:center;gap:6px;flex:none}
+.del{background:none;border:0;color:var(--dim);cursor:pointer;font-size:18px;padding:2px 6px}
+.del:hover{color:var(--down)}
+.empty{text-align:center;color:var(--dim);padding:36px 20px;border:1px dashed var(--line);border-radius:var(--r);font-size:14px}
+
+/* statisztika */
+.tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:14px}
+.tile{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:14px}
+.tile span{display:block;font-family:var(--mono);font-size:10px;color:var(--dim);text-transform:uppercase;letter-spacing:.06em}
+.tile b{display:block;font-family:var(--display);font-size:26px;font-weight:800;letter-spacing:-.04em;margin-top:4px;line-height:1.1}
+.tile small{font-size:11px;color:var(--mute);font-weight:500;letter-spacing:0}
+.bal{display:flex;height:12px;border-radius:99px;overflow:hidden;gap:3px;margin:12px 0 10px}
+.bal i{display:block;border-radius:99px;min-width:6px}
+.legend{display:flex;gap:16px;flex-wrap:wrap;font-size:12px;color:var(--mute)}
+.legend span::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--c);margin-right:6px}
+.bars{width:100%;height:auto;display:block;margin-top:6px}
+.bars text{font-family:var(--mono);font-size:12px;fill:var(--dim)}
+.bars .v{fill:var(--mute)}
+
+.day{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);margin-bottom:10px;overflow:hidden}
+.day.act{border-color:rgba(255,79,163,.45)}
+.day-head{display:flex;align-items:center;gap:12px;padding:16px 18px;cursor:pointer}
+.day-n{font-family:var(--display);font-weight:800;font-size:22px;letter-spacing:-.04em;width:38px;height:38px;border-radius:12px;display:grid;place-items:center;flex:none;border:1px solid}
+.day-n.up{color:var(--up);border-color:rgba(255,79,163,.4);background:rgba(255,79,163,.08)}
+.day-n.down{color:var(--down);border-color:rgba(255,154,61,.4);background:rgba(255,154,61,.08)}
+.day-n.same{color:var(--same);border-color:rgba(155,176,255,.4);background:rgba(155,176,255,.08)}
+.day-n.new{color:var(--mute);border-color:var(--line)}
+.day-main{flex:1;min-width:0}
+.day-t{font-family:var(--display);font-weight:700;font-size:17px;letter-spacing:-.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.day-d{font-size:12px;color:var(--mute);margin-top:1px}
+.day-c{display:flex;gap:5px;flex:none}
+.day-body{display:none;border-top:1px solid var(--line);padding:6px 18px 16px}
+.day.open .day-body{display:block}
+.day-actions{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+.day-actions .ghost{padding:9px 12px;font-size:12px}
+.day-actions .ghost.dng:hover{border-color:var(--down);color:var(--down)}
+.dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--up);margin-right:6px;vertical-align:middle}
+
+/* rekordok + gyakorlatok */
+.prs{display:flex;gap:10px;overflow-x:auto;padding-bottom:6px;margin:0 -18px;padding-left:18px;padding-right:18px;scrollbar-width:none}
+.prs::-webkit-scrollbar{display:none}
+.prc{flex:none;min-width:140px;background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:14px 16px}
+.prc .k{font-family:var(--mono);font-size:10px;color:var(--gold);letter-spacing:.08em;text-transform:uppercase}
+.prc b{display:block;font-family:var(--display);font-size:30px;letter-spacing:-.04em;margin:4px 0 2px;font-weight:800}
+.prc b small{font-size:14px;color:var(--mute);font-weight:500;margin-left:2px}
+.prc .nm{font-size:13px;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:130px}
+.prc .e{font-family:var(--mono);font-size:10px;color:var(--dim);margin-top:4px}
+.ex{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);margin-bottom:10px;overflow:hidden}
+.ex-head{display:flex;align-items:center;gap:14px;padding:16px 18px;cursor:pointer}
+.ex-name{font-family:var(--display);font-weight:700;font-size:18px;letter-spacing:-.02em}
+.ex-sub{font-family:var(--mono);font-size:11px;color:var(--dim);margin-top:2px;text-transform:uppercase;letter-spacing:.05em}
+.ex-main{flex:1;min-width:0}
+.ex-main .ex-name{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ex-val{text-align:right}
+.ex-val b{font-family:var(--display);font-size:24px;font-weight:700;letter-spacing:-.03em}
+.ex-val span{font-size:13px;color:var(--mute);margin-left:2px}
+.trend{font-family:var(--mono);font-size:11px;margin-top:1px}
+.trend.up{color:var(--up)}.trend.down{color:var(--down)}.trend.same{color:var(--same)}
+.spark{width:64px;height:30px;flex:none}
+.hist{display:none;border-top:1px solid var(--line);padding:16px 18px 12px}
+.ex.open .hist{display:block}
+.chart{width:100%;height:auto;display:block;margin-bottom:14px}
+.chart text{font-family:var(--mono);font-size:12px;fill:var(--dim)}
+.mini{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:14px}
+.mini div{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.mini span{display:block;font-family:var(--mono);font-size:10px;color:var(--dim);text-transform:uppercase;letter-spacing:.06em}
+.mini b{font-family:var(--display);font-size:18px;letter-spacing:-.02em}
+.h{display:flex;justify-content:space-between;align-items:flex-start;padding:10px 0;border-top:1px dashed var(--line);font-size:14px;gap:10px}
+.h .d{color:var(--mute);font-family:var(--mono);font-size:12px;padding-top:2px;white-space:nowrap}
+.h .w{font-weight:600;text-align:right}
+.h .w em{font-style:normal;color:var(--mute);font-weight:400}
+.pill{display:inline-block;background:var(--gold);color:#241a00;border-radius:5px;padding:0 5px;font:600 9px var(--mono);letter-spacing:.06em;margin-left:6px;vertical-align:middle}
+
+.tools{display:flex;gap:10px;margin-top:30px}
+.tools button,.tools label{flex:1;text-align:center;background:none;border:1px solid var(--line);color:var(--mute);border-radius:12px;padding:12px;font:500 13px var(--body);cursor:pointer;margin:0}
+.tools button:hover,.tools label:hover{color:var(--text);border-color:var(--dim)}
+.note{font-size:12px;color:var(--dim);margin-top:10px;text-align:center}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand"><svg class="mark" viewBox="0 0 120 120" aria-hidden="true"><rect x="22" y="76" width="22" height="22" rx="6" fill="#ff4fa3" opacity=".35"/><rect x="49" y="58" width="22" height="40" rx="6" fill="#ff4fa3" opacity=".65"/><rect x="76" y="36" width="22" height="62" rx="6" fill="#ff4fa3"/><circle cx="87" cy="24" r="5" fill="#f1ede4"/></svg><span>Szint<i>.</i></span></div>
+    <div class="meta">
+      <div><b id="sDays">0</b>edzésnap</div>
+      <div><b id="sUps">0</b>fejlődés</div>
+    </div>
+  </header>
+
+  <!-- ===== EDZÉS ===== -->
+  <main id="v-train">
+    <div class="card banner" id="banner"></div>
+
+    <form class="card" id="form" autocomplete="off">
+      <h2>Gyakorlat hozzáadása</h2>
+      <div class="field">
+        <label for="name">Gyakorlat / gép</label>
+        <input type="text" id="name" list="names" placeholder="pl. Mellnyomó gép" required>
+        <datalist id="names"></datalist>
+      </div>
+      <div class="field">
+        <label>Típus</label>
+        <div class="seg" id="seg">
+          <button type="button" data-t="gép" class="on">Gép</button>
+          <button type="button" data-t="kézi súlyzó">Kézi súlyzó</button>
+          <button type="button" data-t="szabad súly">Rúd / egyéb</button>
+        </div>
+      </div>
+      <label>Sorozatok</label>
+      <div class="sets-head"><span>#</span><span>Súly (kg)</span><span>Ism.</span><span></span></div>
+      <div id="sets"></div>
+      <button type="button" class="addset" id="addset">+ Sorozat hozzáadása</button>
+      <button class="save" type="submit">Mentés az edzésnapba</button>
+      <div id="result"></div>
+    </form>
+
+    <section class="sect" id="todaySect" hidden>
+      <h2>Ebben az edzésnapban</h2>
+      <div class="card" id="today" style="padding:6px 18px"></div>
+    </section>
+  </main>
+
+  <!-- ===== NAPOK ===== -->
+  <main id="v-days" hidden>
+    <section id="statsSect">
+      <h2>Statisztika</h2>
+      <div class="tiles" id="tiles"></div>
+      <div class="card" id="balCard">
+        <h2 style="margin-bottom:0">Itt jobb voltam, itt nem</h2>
+        <div class="bal" id="bal"></div>
+        <div class="legend">
+          <span style="--c:var(--up)">Javult</span>
+          <span style="--c:var(--same)">Ugyanannyi</span>
+          <span style="--c:var(--down)">Gyengébb</span>
+        </div>
+      </div>
+      <div class="card" style="margin-top:12px" id="barCard">
+        <h2 style="margin-bottom:0">Napi összmunka</h2>
+        <div class="legend" style="margin-top:8px">
+          <span style="--c:var(--up)">Jobb nap</span>
+          <span style="--c:var(--same)">Vegyes</span>
+          <span style="--c:var(--down)">Gyengébb nap</span>
+          <span style="--c:#4a4942">Első nap</span>
+        </div>
+        <div id="bars"></div>
+      </div>
+    </section>
+    <section class="sect">
+      <h2>Edzésnapok</h2>
+      <div id="dayList"></div>
+    </section>
+  </main>
+
+  <!-- ===== GYAKORLATOK ===== -->
+  <main id="v-ex" hidden>
+    <section id="prSect" hidden>
+      <h2>Személyes rekordok</h2>
+      <div class="prs" id="prs"></div>
+    </section>
+    <section class="sect" style="margin-top:26px">
+      <h2>Gyakorlataid</h2>
+      <div id="list"></div>
+    </section>
+    <div class="tools">
+      <button type="button" id="exp">Mentés fájlba</button>
+      <label>Betöltés fájlból<input type="file" id="imp" accept="application/json" hidden></label>
+    </div>
+    <p class="note">Az adatok ezen az eszközön tárolódnak. A fájlmentéssel át tudod vinni másik eszközre.</p>
+  </main>
+</div>
+
+<nav class="tabs"><div>
+  <button data-tab="train" class="on">Edzés</button>
+  <button data-tab="days">Napok</button>
+  <button data-tab="ex">Gyakorlatok</button>
+</div></nav>
+
+<script>
+const KEY='szint.v2',DKEY='szint.days',AKEY='szint.active';
+const $=s=>document.querySelector(s);
+const norm=s=>s.trim().toLowerCase().replace(/\s+/g,' ');
+const keyOf=e=>norm(e.name)+'|'+e.type;
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const fmt=n=>(Math.round(n*100)/100).toString().replace('.',',');
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+const topKg=s=>Math.max(...s.sets.map(x=>x.kg));
+const vol=s=>s.sets.reduce((a,x)=>a+x.kg*(x.reps||1),0);
+const e1rm=x=>x.reps>1?x.kg*(1+x.reps/30):x.kg;
+const best1=s=>Math.max(...s.sets.map(e1rm));
+const dshort=ts=>new Date(ts).toLocaleDateString('hu-HU',{month:'short',day:'numeric'});
+const dlong=ts=>new Date(ts).toLocaleDateString('hu-HU',{month:'long',day:'numeric',weekday:'long'});
+const sameDate=(a,b)=>new Date(a).toDateString()===new Date(b).toDateString();
+const uid=()=>crypto.randomUUID?.()||String(Date.now())+Math.random().toString(16).slice(2);
+
+// ---- adat + migráció
+function parse(k,def){try{return JSON.parse(localStorage.getItem(k))??def}catch{return def}}
+let data=parse(KEY,null);
+if(!data){ // v1 -> v2
+  data=parse('szint.v1',[]).map(e=>({id:e.id,name:e.name,type:e.type,ts:e.ts,sets:[{kg:e.kg,reps:e.reps||null}]}));
+}
+let days=parse(DKEY,[]);
+let activeId=localStorage.getItem(AKEY)||null;
+let type='gép';
+
+function migrate(){ // napok nélküli bejegyzések napokba rendezése dátum szerint
+  const orph=data.filter(e=>!e.dayId).sort((a,b)=>a.ts-b.ts);
+  if(!orph.length)return;
+  let n=Math.max(0,...days.map(d=>d.n));
+  orph.forEach(e=>{
+    let d=days.find(x=>sameDate(x.ts,e.ts));
+    if(!d){d={id:uid(),n:++n,ts:e.ts};days.push(d);}
+    e.dayId=d.id;
+  });
+}
+function save(){
+  localStorage.setItem(KEY,JSON.stringify(data));
+  localStorage.setItem(DKEY,JSON.stringify(days));
+  if(activeId)localStorage.setItem(AKEY,activeId);else localStorage.removeItem(AKEY);
+}
+migrate();save();
+const dayOf=id=>days.find(d=>d.id===id);
+const dayName=d=>d.title||`Edzés nap ${d.n}`;
+const active=()=>dayOf(activeId);
+if(activeId&&!active())activeId=null;
+const inDay=id=>data.filter(e=>e.dayId===id).sort((a,b)=>a.ts-b.ts);
+
+function newDay(){
+  const a=active();
+  if(a&&!inDay(a.id).length){a.ts=Date.now();save();return a;} // üres napot nem halmozunk
+  const d={id:uid(),n:Math.max(0,...days.map(x=>x.n))+1,ts:Date.now()};
+  days.push(d);activeId=d.id;save();return d;
+}
+
+// ---- összehasonlítás
+function cmp(s){
+  const prev=data.filter(x=>keyOf(x)===keyOf(s)&&x.ts<s.ts).sort((a,b)=>b.ts-a.ts)[0];
+  if(!prev)return{st:'new'};
+  const d=topKg(s)-topKg(prev),dv=vol(s)-vol(prev);
+  const st=d>0?'up':d<0?'down':dv>0?'up':dv<0?'down':'same';
+  return{st,d,dv,prev};
+}
+function deltaTxt(c){
+  if(c.st==='new')return 'új';
+  const sg=x=>x>0?'+':'−';
+  if(c.d)return `${sg(c.d)}${fmt(Math.abs(c.d))} kg`;
+  if(c.dv)return `${sg(c.dv)}${fmt(Math.abs(c.dv))} munka`;
+  return 'ugyanaz';
+}
+const ICON={up:'▲',down:'▼',same:'=',new:'●'};
+const chip=c=>`<span class="chip ${c.st}">${ICON[c.st]} ${deltaTxt(c)}</span>`;
+function dayStat(d){
+  const cs=inDay(d.id).map(cmp).filter(c=>c.st!=='new');
+  const up=cs.filter(c=>c.st==='up').length,down=cs.filter(c=>c.st==='down').length,same=cs.length-up-down;
+  const st=!cs.length?'new':up>down?'up':down>up?'down':'same';
+  return{up,down,same,st,n:cs.length};
+}
+const dayVol=d=>inDay(d.id).reduce((a,s)=>a+vol(s),0);
+const setsTxt=s=>s.sets.map(x=>`${fmt(x.kg)}${x.reps?`×${x.reps}`:''}`).join(' · ');
+
+const MSG={
+  up:["Ez már a következő szint. Ügyes vagy!","Erősebb vagy, mint legutóbb. Ez nem véletlen, ezt megdolgoztad.","A múltbeli éned most hátrébb állhat.","Gratulálok! Minden kiló egy kis győzelem.","Na ez az! A kitartás kifizetődik."],
+  down:["Egy rosszabb nap nem visszalépés. Legközelebb visszahozod.","Még a legerősebbek is hullámoznak. Pihenj, és üss vissza!","A fontos, hogy ott voltál. A következő alkalom a tiéd.","Ma kevesebb, de a formád és az alvásod is számít. Legközelebb megy.","Nem lépés hátra, hanem nekifutás. Jöhet a következő edzés."],
+  sameUp:["Ugyanaz a súly, de több munkát végeztél. Ez is fejlődés!","A súly maradt, a teljesítményed nőtt. Már közel a következő kiló."],
+  sameDown:["Ugyanaz a súly, kicsit kevesebb munka. Legközelebb több megy!","A súly megvan, az ismétlések jönnek még. Ne add fel."],
+  same:["Stabil. Már csak egy picit kell rátenni.","Állandóság, ez az alap. Következő lépés: egy kicsit több."],
+  first:["Az első bejegyzés megvan. Innen már csak felfelé!","Itt a kiindulópont. Legközelebb ehhez mérjük magad."]
+};
+
+// ---- sorozat sorok
+function setRow(kg='',reps=''){
+  const d=document.createElement('div');d.className='set';
+  d.innerHTML=`<span class="n"></span>
+    <div class="stepper"><button type="button" data-d="-2.5">−</button><input type="number" class="kg" inputmode="decimal" step="any" min="0" placeholder="0" value="${kg}"><button type="button" data-d="2.5">+</button></div>
+    <input type="number" class="reps" inputmode="numeric" min="1" placeholder="10" value="${reps}">
+    <button type="button" class="rm" title="Sor törlése">×</button>`;
+  return d;
+}
+function renumber(){const rows=document.querySelectorAll('#sets .set');
+  rows.forEach((r,i)=>{r.querySelector('.n').textContent=i+1;r.querySelector('.rm').style.visibility=rows.length>1?'visible':'hidden';});}
+function resetSets(sets){
+  const box=$('#sets');box.innerHTML='';
+  (sets&&sets.length?sets:[{kg:'',reps:''}]).forEach(s=>box.append(setRow(s.kg,s.reps||'')));renumber();
+}
+function fillSets(sets){ // a meglévő sorokat helyben frissíti, hogy a koppintás ne vesszen el
+  const box=$('#sets');
+  while(box.children.length>1)box.lastChild.remove();
+  const first=box.firstElementChild;
+  first.querySelector('.kg').value=sets[0].kg;first.querySelector('.reps').value=sets[0].reps||'';
+  sets.slice(1).forEach(s=>box.append(setRow(s.kg,s.reps||'')));
+  renumber();
+}
+$('#addset').onclick=()=>{
+  const rows=document.querySelectorAll('#sets .set'),l=rows[rows.length-1];
+  $('#sets').append(setRow(l.querySelector('.kg').value,l.querySelector('.reps').value));renumber();
+  $('#sets').lastChild.querySelector('.kg').focus();
+};
+$('#sets').addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.d){const i=b.parentElement.querySelector('.kg');i.value=Math.max(0,(parseFloat(i.value)||0)+parseFloat(b.dataset.d));}
+  else if(b.classList.contains('rm')){b.closest('.set').remove();renumber();}
+});
+
+// ---- eredmény kártya
+function showResult(cur,c,isPR){
+  let cls,tag,delta,msg,vs=[];
+  if(c.st==='new'){cls='first';tag='Első mérés';delta=`${fmt(topKg(cur))}<small>kg</small>`;msg=pick(MSG.first);}
+  else{
+    const pt=topKg(c.prev),ct=topKg(cur);
+    vs.push(`Előző csúcs: ${fmt(pt)} kg → Most: ${fmt(ct)} kg`);
+    if(vol(c.prev)>0)vs.push(`Összmunka: ${fmt(vol(c.prev))} → ${fmt(vol(cur))} kg (${c.dv>=0?'+':'−'}${fmt(Math.abs(c.dv))})`);
+    if(c.d>0){cls='up';tag='Új szint';delta=`+${fmt(c.d)}<small>kg</small>`;msg=pick(MSG.up);}
+    else if(c.d<0){cls='down';tag='Következő alkalom';delta=`−${fmt(-c.d)}<small>kg</small>`;msg=pick(MSG.down);}
+    else if(c.dv>0){cls='up';tag='Több munka';delta=`±0<small>kg</small>`;msg=pick(MSG.sameUp);}
+    else if(c.dv<0){cls='down';tag='Szinten, kicsit kevesebb';delta=`±0<small>kg</small>`;msg=pick(MSG.sameDown);}
+    else{cls='same';tag='Szinten tartva';delta=`±0<small>kg</small>`;msg=pick(MSG.same);}
+  }
+  $('#result').innerHTML=`<div class="result ${cls}"><div class="tag">${tag}${isPR?'<span class="pr">ÚJ REKORD</span>':''}</div><div class="delta">${delta}</div><p>${msg}</p>${vs.length?`<div class="vs">${vs.join('<br>')}</div>`:''}</div>`;
+  $('#result').scrollIntoView({behavior:'smooth',block:'nearest'});
+}
+
+// ---- grafikonok
+function spark(vals){
+  if(vals.length<2)return `<svg class="spark"></svg>`;
+  const mn=Math.min(...vals),mx=Math.max(...vals),r=mx-mn||1;
+  const pts=vals.map((v,i)=>`${(i/(vals.length-1))*60+2},${26-((v-mn)/r)*22}`).join(' ');
+  const up=vals.at(-1)>=vals[0];
+  return `<svg class="spark" viewBox="0 0 64 30"><polyline points="${pts}" fill="none" stroke="${up?'var(--up)':'var(--down)'}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+}
+function chart(g){
+  if(g.length<2)return `<div class="ex-sub" style="margin-bottom:14px">A grafikonhoz legalább 2 edzés kell.</div>`;
+  const W=480,H=150,pl=34,pr=12,pt=14,pb=24;
+  const vs=g.map(topKg),mn0=Math.min(...vs),mx0=Math.max(...vs);
+  const pad=(mx0-mn0)||Math.max(mx0*.1,2.5);const mn=Math.max(0,mn0-pad*.25),mx=mx0+pad*.25;
+  const x=i=>pl+(i/(g.length-1))*(W-pl-pr),y=v=>pt+(1-(v-mn)/(mx-mn))*(H-pt-pb);
+  const pts=vs.map((v,i)=>[x(i),y(v)]);
+  const line=pts.map(p=>p.join(',')).join(' ');
+  const area=`${pl},${H-pb} ${line} ${pts.at(-1)[0]},${H-pb}`;
+  let run=-1,dots='';
+  vs.forEach((v,i)=>{const pr=v>run&&i>0;run=Math.max(run,v);
+    dots+=`<circle cx="${pts[i][0]}" cy="${pts[i][1]}" r="${i===vs.length-1?5:3.5}" fill="${pr?'var(--gold)':'var(--up)'}" stroke="var(--panel)" stroke-width="2"/>`;});
+  const grid=[mn,(mn+mx)/2,mx].map(v=>`<line x1="${pl}" x2="${W-pr}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)" stroke-dasharray="3 4"/><text x="${pl-6}" y="${y(v)+3}" text-anchor="end">${fmt(Math.round(v*2)/2)}</text>`).join('');
+  return `<svg class="chart" viewBox="0 0 ${W} ${H}"><defs><linearGradient id="gr" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff4fa3" stop-opacity=".25"/><stop offset="1" stop-color="#ff4fa3" stop-opacity="0"/></linearGradient></defs>
+    ${grid}<path d="${smooth(pts)} L${pts.at(-1)[0]},${H-pb} L${pl},${H-pb} Z" fill="url(#gr)"/><path d="${smooth(pts)}" fill="none" stroke="var(--up)" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>${dots}
+    <text x="${pl}" y="${H-6}">${dshort(g[0].ts)}</text><text x="${W-pr}" y="${H-6}" text-anchor="end">${dshort(g.at(-1).ts)}</text></svg>`;
+}
+function smooth(p){let d=`M${p[0][0]},${p[0][1]}`;
+  for(let i=1;i<p.length;i++){const[x0,y0]=p[i-1],[x1,y1]=p[i],m=(x1-x0)/2;d+=` C${x0+m},${y0} ${x1-m},${y1} ${x1},${y1}`;}return d;}
+function dayLine(ds){
+  const W=480,H=190,pl=36,pr=14,pt=24,pb=28;
+  const vols=ds.map(dayVol),mn0=Math.min(...vols),mx0=Math.max(...vols),pad=(mx0-mn0)||Math.max(mx0*.1,10);
+  const mn=Math.max(0,mn0-pad*.3),mx=mx0+pad*.3;
+  const x=i=>pl+(i/(ds.length-1))*(W-pl-pr),y=v=>pt+(1-(v-mn)/(mx-mn))*(H-pt-pb);
+  const pts=vols.map((v,i)=>[x(i),y(v)]);
+  const col={up:'#ff4fa3',down:'#ff9a3d',same:'#9bb0ff',new:'#6b6a62'};
+  const grid=[mn,(mn+mx)/2,mx].map(v=>`<line x1="${pl}" x2="${W-pr}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)" stroke-dasharray="3 4"/><text x="${pl-6}" y="${y(v)+3}" text-anchor="end">${Math.round(v)}</text>`).join('');
+  const line=smooth(pts),base=H-pb;
+  return `<svg class="bars" viewBox="0 0 ${W} ${H}"><defs><linearGradient id="gr2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff4fa3" stop-opacity=".28"/><stop offset="1" stop-color="#ff4fa3" stop-opacity="0"/></linearGradient></defs>
+    ${grid}<path d="${line} L${pts.at(-1)[0]},${base} L${pts[0][0]},${base} Z" fill="url(#gr2)"/>
+    <path d="${line}" fill="none" stroke="#ff4fa3" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+    ${pts.map((p,i)=>`<circle cx="${p[0]}" cy="${p[1]}" r="${i===pts.length-1?6:4.5}" fill="${col[dayStat(ds[i]).st]}" stroke="var(--panel)" stroke-width="2.5"/>
+      <text class="v" x="${p[0]}" y="${p[1]-11}" text-anchor="middle">${Math.round(vols[i])}</text>
+      <text x="${p[0]}" y="${H-9}" text-anchor="middle">${ds[i].n}</text>`).join('')}</svg>`;
+}
+
+// ---- nézetek
+function renderBanner(){
+  const a=active(),n=a?inDay(a.id).length:0;
+  if(!a){$('#banner').innerHTML=`<div class="main"><div class="k">Nincs aktív edzésnap</div><div class="t">Kezdj egy újat!</div></div><button class="ghost solid newday">Edzésnap indítása</button>`;return;}
+  const old=!sameDate(a.ts,Date.now());
+  $('#banner').innerHTML=`<div class="main"><div class="k">Aktív edzésnap</div><div class="t">${esc(dayName(a))}</div>
+    <div class="s ${old?'warn':''}">${dlong(a.ts)} · ${n} gyakorlat${old?' · nem a mai nap':''}</div></div>
+    <button class="ghost newday">+ Új nap</button>`;
+}
+function renderToday(){
+  const a=active(),ss=a?inDay(a.id):[];
+  $('#todaySect').hidden=!ss.length;
+  $('#today').innerHTML=ss.map(s=>`<div class="srow"><div><div class="nm">${esc(s.name)}</div><div class="sm">${setsTxt(s)}</div></div>
+    <div class="r">${chip(cmp(s))}<button class="del" data-sid="${s.id}" title="Törlés">×</button></div></div>`).join('');
+}
+function renderDays(){
+  const ds=[...days].filter(d=>inDay(d.id).length||d.id===activeId).sort((a,b)=>a.ts-b.ts);
+  const filled=ds.filter(d=>inDay(d.id).length);
+  $('#statsSect').hidden=!filled.length;
+  // összesített mérleg
+  const all=data.map(cmp).filter(c=>c.st!=='new');
+  const u=all.filter(c=>c.st==='up').length,dn=all.filter(c=>c.st==='down').length,sm=all.length-u-dn;
+  $('#balCard').hidden=!all.length;
+  $('#bal').innerHTML=all.length?[[u,'up'],[sm,'same'],[dn,'down']].filter(x=>x[0]).map(([n,c])=>`<i style="flex:${n};background:var(--${c})"></i>`).join(''):'';
+  const best=filled.slice().sort((a,b)=>dayVol(b)-dayVol(a))[0];
+  $('#tiles').innerHTML=`<div class="tile"><span>Edzésnap</span><b>${filled.length}</b></div>
+    <div class="tile"><span>Javult</span><b>${all.length?Math.round(u/all.length*100):0}<small>%</small></b></div>
+    <div class="tile"><span>Legjobb nap</span><b>${best?best.n+'.':'–'}<small> ${best?Math.round(dayVol(best)):''}</small></b></div>`;
+  $('#barCard').hidden=filled.length<2;
+  $('#bars').innerHTML=filled.length>=2?dayLine(filled.slice(-14)):'';
+
+  const open=new Set([...document.querySelectorAll('.day.open')].map(x=>x.dataset.id));
+  $('#dayList').innerHTML=ds.length?[...ds].reverse().map(d=>{
+    const ss=inDay(d.id),st=dayStat(d),isA=d.id===activeId;
+    const chips=(st.up?`<span class="chip up">▲${st.up}</span>`:'')+(st.same?`<span class="chip same">=${st.same}</span>`:'')+(st.down?`<span class="chip down">▼${st.down}</span>`:'');
+    return `<div class="day ${isA?'act':''} ${open.has(d.id)?'open':''}" data-id="${d.id}">
+      <div class="day-head"><div class="day-n ${st.st}">${d.n}</div>
+        <div class="day-main"><div class="day-t">${isA?'<span class="dot"></span>':''}${esc(dayName(d))}</div><div class="day-d">${dlong(d.ts)} · ${ss.length} gyakorlat · munka ${Math.round(dayVol(d))}</div></div>
+        <div class="day-c">${chips}</div></div>
+      <div class="day-body">
+        ${ss.length?ss.map(s=>`<div class="srow"><div><div class="nm">${esc(s.name)}</div><div class="sm">${setsTxt(s)}</div></div><div class="r">${chip(cmp(s))}</div></div>`).join(''):'<div class="empty" style="margin-top:12px">Üres edzésnap.</div>'}
+        <div class="day-actions">
+          ${isA?'':`<button class="ghost solid d-act" data-id="${d.id}">Ide rögzítek</button>`}
+          <button class="ghost d-ren" data-id="${d.id}">Átnevezés</button>
+          <button class="ghost dng d-del" data-id="${d.id}">Nap törlése</button>
+        </div></div></div>`;
+  }).join(''):`<div class="empty">Még nincs edzésnap.<br>Indíts egyet az Edzés fülön.</div>`;
+}
+function renderEx(){
+  const groups={};
+  data.forEach(e=>(groups[keyOf(e)]??=[]).push(e));
+  Object.values(groups).forEach(g=>g.sort((a,b)=>a.ts-b.ts));
+  $('#names').innerHTML=[...new Set(data.map(e=>e.name))].map(n=>`<option value="${esc(n)}">`).join('');
+  const keys=Object.keys(groups).sort((a,b)=>groups[b].at(-1).ts-groups[a].at(-1).ts);
+  $('#prSect').hidden=!keys.length;
+  $('#prs').innerHTML=keys.map(k=>{
+    const g=groups[k];let bs=g[0],bset=null,bt=-1;
+    g.forEach(s=>s.sets.forEach(x=>{if(x.kg>bt||(x.kg===bt&&(x.reps||0)>(bset.reps||0))){bt=x.kg;bset=x;bs=s;}}));
+    const est=Math.max(...g.map(best1));
+    return `<div class="prc"><div class="k">Rekord</div><b>${fmt(bt)}<small>kg</small></b><div class="nm">${esc(g.at(-1).name)}</div><div class="e">${bset.reps?`× ${bset.reps} · `:''}1RM ≈ ${fmt(Math.round(est*2)/2)} · ${dshort(bs.ts)}</div></div>`;
+  }).join('');
+  if(!keys.length){$('#list').innerHTML=`<div class="empty">Még nincs bejegyzés.</div>`;return;}
+  const open=new Set([...document.querySelectorAll('.ex.open')].map(x=>x.dataset.k));
+  $('#list').innerHTML=keys.map(k=>{
+    const g=groups[k],last=g.at(-1),prev=g.at(-2);
+    let tr='<div class="trend same">első mérés</div>';
+    if(prev){const d=topKg(last)-topKg(prev);
+      tr=d>0?`<div class="trend up">▲ ${fmt(d)} kg</div>`:d<0?`<div class="trend down">▼ ${fmt(-d)} kg</div>`:`<div class="trend same">= változatlan</div>`;}
+    let run=-1;const prFlags=g.map(s=>{const f=topKg(s)>run&&run>=0;run=Math.max(run,topKg(s));return f;});
+    const hist=g.map((e,i)=>({e,pr:prFlags[i]})).reverse().map(({e,pr})=>{const d=dayOf(e.dayId);
+      return `<div class="h"><span class="d">${dshort(e.ts)}${d?` · ${d.n}. nap`:''}${pr?'<span class="pill">PR</span>':''}</span>
+      <span class="w">${setsTxt(e).split(' · ').map(t=>t.replace('×','<em>×')+(t.includes('×')?'</em>':'')).join(' · ')}</span></div>`;}).join('');
+    const maxT=Math.max(...g.map(topKg)),maxV=Math.max(...g.map(vol));
+    return `<div class="ex ${open.has(k)?'open':''}" data-k="${esc(k)}">
+      <div class="ex-head">
+        <div class="ex-main"><div class="ex-name">${esc(last.name)}${prFlags.at(-1)?'<span class="pill">PR</span>':''}</div><div class="ex-sub">${esc(last.type)} · ${g.length} alkalom</div></div>
+        ${spark(g.map(topKg).slice(-8))}
+        <div class="ex-val"><b>${fmt(topKg(last))}</b><span>kg</span>${tr}</div>
+      </div>
+      <div class="hist">${chart(g)}
+        <div class="mini"><div><span>Rekord</span><b>${fmt(maxT)} kg</b></div><div><span>Legnagyobb munka</span><b>${fmt(maxV)}</b></div><div><span>Sorozat/edzés</span><b>${fmt(g.reduce((a,s)=>a+s.sets.length,0)/g.length)}</b></div></div>
+        ${hist}</div></div>`;
+  }).join('');
+}
+function render(){
+  let ups=0;data.forEach(s=>{if(cmp(s).st==='up')ups++;});
+  $('#sDays').textContent=days.filter(d=>inDay(d.id).length).length;$('#sUps').textContent=ups;
+  renderBanner();renderToday();renderDays();renderEx();
+}
+
+// ---- események
+document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{
+  document.querySelectorAll('.tabs button').forEach(x=>x.classList.toggle('on',x===b));
+  ['train','days','ex'].forEach(t=>$('#v-'+t).hidden=t!==b.dataset.tab);
+  scrollTo({top:0});
+});
+$('#seg').addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;
+  type=b.dataset.t;document.querySelectorAll('#seg button').forEach(x=>x.classList.toggle('on',x===b));
+});
+document.addEventListener('click',e=>{
+  if(e.target.closest('.newday')){newDay();$('#result').innerHTML='';render();return;}
+  const sd=e.target.closest('[data-sid]');
+  if(sd){if(confirm('Biztos törlöd ezt a gyakorlatot az edzésnapból?')){data=data.filter(x=>x.id!==sd.dataset.sid);save();render();}return;}
+  const da=e.target.closest('.d-act');
+  if(da){activeId=da.dataset.id;save();render();document.querySelector('[data-tab=train]').click();return;}
+  const dr=e.target.closest('.d-ren');
+  if(dr){const d=dayOf(dr.dataset.id),t=prompt('Az edzésnap neve (üresen hagyva: automatikus):',d.title||dayName(d));
+    if(t!==null){d.title=t.trim()&&t.trim()!==`Edzés nap ${d.n}`?t.trim():undefined;save();render();}return;}
+  const dd=e.target.closest('.d-del');
+  if(dd){const d=dayOf(dd.dataset.id);
+    if(confirm(`Törlöd a(z) „${dayName(d)}” napot és minden gyakorlatát?`)){
+      data=data.filter(x=>x.dayId!==d.id);days=days.filter(x=>x.id!==d.id);if(activeId===d.id)activeId=null;save();render();}return;}
+  const dh=e.target.closest('.day-head');
+  const tog=el=>{el.classList.toggle('open');if(el.classList.contains('open'))el.scrollIntoView({block:'nearest',behavior:'smooth'});};
+  if(dh){tog(dh.parentElement);return;}
+  const h=e.target.closest('.ex-head');
+  if(h)tog(h.parentElement);
+});
+$('#name').addEventListener('change',()=>{
+  const n=norm($('#name').value);
+  const m=data.filter(x=>norm(x.name)===n).sort((a,b)=>b.ts-a.ts)[0];
+  if(m){type=m.type;document.querySelectorAll('#seg button').forEach(x=>x.classList.toggle('on',x.dataset.t===type));
+    const rows=[...document.querySelectorAll('#sets .set')];
+    if(rows.length===1&&!rows[0].querySelector('.kg').value)fillSets(m.sets);}
+});
+$('#form').addEventListener('submit',e=>{
+  e.preventDefault();
+  const name=$('#name').value.trim();
+  const sets=[...document.querySelectorAll('#sets .set')].map(r=>({kg:parseFloat(r.querySelector('.kg').value),reps:parseInt(r.querySelector('.reps').value)||null})).filter(s=>!isNaN(s.kg));
+  if(!name||!sets.length)return;
+  let a=active();if(!a)a=newDay();
+  const cnt=inDay(a.id).length;
+  const ts=sameDate(a.ts,Date.now())?Date.now():a.ts+(cnt+1)*60000;
+  const cur={id:uid(),name,type,ts,dayId:a.id,sets};
+  const before=data.filter(x=>keyOf(x)===keyOf(cur)&&x.ts<cur.ts);
+  const isPR=before.length>0&&topKg(cur)>Math.max(...before.map(topKg));
+  data.push(cur);save();
+  showResult(cur,cmp(cur),isPR);render();
+  $('#name').value='';resetSets();
+});
+$('#exp').onclick=()=>{
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([JSON.stringify({app:'szint',v:3,data,days},null,1)],{type:'application/json'}));
+  a.download=`szint-mentes-${new Date().toISOString().slice(0,10)}.json`;a.click();
+};
+$('#imp').onchange=async e=>{
+  const f=e.target.files[0];if(!f)return;
+  try{
+    const j=JSON.parse(await f.text());const inc=Array.isArray(j)?j:j.data;
+    if(!Array.isArray(inc))throw 0;
+    const ids=new Set(data.map(x=>x.id)),dids=new Set(days.map(x=>x.id));let n=0;
+    (j.days||[]).forEach(d=>{if(d&&d.id&&!dids.has(d.id)){days.push(d);dids.add(d.id);}});
+    inc.forEach(x=>{if(x&&x.id&&x.name&&Array.isArray(x.sets)&&!ids.has(x.id)){data.push(x);n++;}});
+    migrate();save();render();alert(`${n} új bejegyzés betöltve.`);
+  }catch{alert('Ez a fájl nem megfelelő.');}
+  e.target.value='';
+};
+
+resetSets();render();
+if('serviceWorker' in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script>
+</body>
+</html>
