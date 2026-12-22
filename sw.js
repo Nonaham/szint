@@ -1,5 +1,5 @@
-// Hálózat először, hogy a frissítés azonnal megjelenjen; offline a gyorsítótárból szolgál.
-const CACHE = 'szint-v4';
+﻿// Hálózat először, hogy a frissítés azonnal megjelenjen; offline a gyorsítótárból szolgál.
+const CACHE = 'szint-v5';
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './icon-180.png', './fonts/fonts.css',
   './fonts/bricolage-grotesque-latin.woff2', './fonts/bricolage-grotesque-latin-ext.woff2',
   './fonts/geist-latin.woff2', './fonts/geist-latin-ext.woff2',

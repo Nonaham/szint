@@ -74,6 +74,15 @@ input[type=number]::-webkit-inner-spin-button{display:none}
 input[type=number]{-moz-appearance:textfield}
 .field{margin-bottom:16px}
 
+.quick{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}
+.qmore{background:none;border:1px dashed var(--line);color:var(--mute);border-radius:12px;padding:9px 14px;cursor:pointer;font:500 13px var(--body);align-self:stretch}
+.qmore:hover{border-color:var(--up);color:var(--up)}
+.qchip{background:var(--bg);border:1px solid var(--line);color:var(--text);border-radius:12px;padding:9px 12px;text-align:left;cursor:pointer;font:600 14px var(--display);letter-spacing:-.01em;line-height:1.25;transition:.15s}
+.qchip small{display:block;font:400 11px var(--mono);color:var(--dim);letter-spacing:0;margin-top:2px}
+.qchip:hover{border-color:var(--dim)}
+.qchip.on{border-color:var(--up);background:rgba(255,79,163,.12)}
+.qchip.on small{color:var(--up)}
+.qchip.done{opacity:.5}
 .seg{display:grid;grid-template-columns:repeat(3,1fr);background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:3px;gap:3px}
 .seg button{background:none;border:0;color:var(--mute);font:500 13px var(--body);padding:10px 4px;border-radius:9px;cursor:pointer;transition:.15s}
 .seg button.on{background:var(--panel2);color:var(--text);box-shadow:0 0 0 1px var(--line) inset}
@@ -221,7 +230,8 @@ input[type=number]{-moz-appearance:textfield}
       <h2>Gyakorlat hozzáadása</h2>
       <div class="field">
         <label for="name">Gyakorlat / gép</label>
-        <input type="text" id="name" list="names" placeholder="pl. Mellnyomó gép" required>
+        <div class="quick" id="quick" hidden></div>
+        <input type="text" id="name" list="names" placeholder="…vagy írj be egy újat" required>
         <datalist id="names"></datalist>
       </div>
       <div class="field">
@@ -572,10 +582,24 @@ function renderEx(){
         ${hist}</div></div>`;
   }).join('');
 }
+let quickAll=false;
+function renderQuick(){
+  const groups={};
+  data.forEach(e=>{const k=keyOf(e);if(!groups[k]||e.ts>groups[k].ts)groups[k]=e;});
+  let list=Object.entries(groups).sort((a,b)=>b[1].ts-a[1].ts);
+  const val=norm($('#name').value||'');
+  const exact=list.some(([,e])=>norm(e.name)===val);
+  if(val&&!exact)list=list.filter(([,e])=>norm(e.name).includes(val));
+  const a=active(),doneKeys=new Set(a?inDay(a.id).map(keyOf):[]);
+  const LIM=6,hidden=(!val&&!quickAll&&list.length>LIM)?list.length-LIM:0;
+  if(hidden)list=list.slice(0,LIM);
+  $('#quick').hidden=!list.length;
+  $('#quick').innerHTML=list.map(([k,e])=>`<button type="button" class="qchip ${doneKeys.has(k)?'done':''} ${norm(e.name)===val&&e.type===type?'on':''}" data-k="${esc(k)}">${esc(e.name)}<small>${doneKeys.has(k)?'✓ ma kész · ':''}${esc(e.type)} · ${fmt(topKg(e))} kg</small></button>`).join('')+(hidden?`<button type="button" class="qmore">+${hidden} további</button>`:'');
+}
 function render(){
   let ups=0;data.forEach(s=>{if(cmp(s).st==='up')ups++;});
   $('#sDays').textContent=days.filter(d=>inDay(d.id).length).length;$('#sUps').textContent=ups;
-  renderBanner();renderToday();renderDays();renderEx();
+  renderBanner();renderToday();renderDays();renderEx();renderQuick();
 }
 
 // ---- események
@@ -589,6 +613,16 @@ $('#seg').addEventListener('click',e=>{
   type=b.dataset.t;document.querySelectorAll('#seg button').forEach(x=>x.classList.toggle('on',x===b));
 });
 document.addEventListener('click',e=>{
+  if(e.target.closest('.qmore')){quickAll=true;renderQuick();return;}
+  const qc=e.target.closest('.qchip');
+  if(qc){ // korábbi gyakorlat kiválasztása: név, típus és az utolsó sorozatok betöltése
+    const last=data.filter(x=>keyOf(x)===qc.dataset.k).sort((a,b)=>b.ts-a.ts)[0];
+    if(last){$('#name').value=last.name;type=last.type;
+      document.querySelectorAll('#seg button').forEach(x=>x.classList.toggle('on',x.dataset.t===type));
+      fillSets(last.sets);renderQuick();$('#result').innerHTML='';
+      document.querySelector('#sets').scrollIntoView({block:'center',behavior:'smooth'});}
+    return;
+  }
   if(e.target.closest('.newday')){newDay();$('#result').innerHTML='';render();return;}
   const sd=e.target.closest('[data-sid]');
   if(sd){if(confirm('Biztos törlöd ezt a gyakorlatot az edzésnapból?')){data=data.filter(x=>x.id!==sd.dataset.sid);save();render();}return;}
@@ -607,6 +641,7 @@ document.addEventListener('click',e=>{
   const h=e.target.closest('.ex-head');
   if(h)tog(h.parentElement);
 });
+$('#name').addEventListener('input',renderQuick);
 $('#name').addEventListener('change',()=>{
   const n=norm($('#name').value);
   const m=data.filter(x=>norm(x.name)===n).sort((a,b)=>b.ts-a.ts)[0];
@@ -627,7 +662,7 @@ $('#form').addEventListener('submit',e=>{
   const isPR=before.length>0&&topKg(cur)>Math.max(...before.map(topKg));
   data.push(cur);save();
   showResult(cur,cmp(cur),isPR);render();
-  $('#name').value='';resetSets();
+  $('#name').value='';resetSets();renderQuick();
 });
 $('#exp').onclick=()=>{
   const a=document.createElement('a');
